@@ -42,6 +42,8 @@ O **Pião Plus** é uma plataforma digital que funciona como um marketplace de s
 | Nome | E-mail | Papel / Responsabilidades |
 | :--- | :--- | :--- |
 | **Vinícius A. Goulart** | `goulart.vag@outlook.com` | Arquiteto de Software, Engenheiro Backend (Modelagem de Domínio, Segurança com JWT e APIs RESTful) |
+| **Zaymã Kinsiona** | — | Engenheiro Backend e de Banco de Dados (Modelagem Relacional, Persistência de Dados, Implementação de Regras de Negócio e Controle de Integridade dos Dados) |
+| **Mateus Figueredo** | — | Engenheiro Backend (Desenvolvimento de Endpoints, Validação de Dados, Tratamento de Exceções, Testes de Integração e Documentação da API) |
 
 ---
 
