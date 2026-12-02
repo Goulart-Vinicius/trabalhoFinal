@@ -1,8 +1,8 @@
 package com.backend.trabalhofinal.config;
 
 import com.backend.trabalhofinal.security.JwtAuthenticationFilter;
-import com.backend.trabalhofinal.security.ProblemDetailsAccessDeniedHandler;
-import com.backend.trabalhofinal.security.ProblemDetailsAuthenticationEntryPoint;
+import com.backend.trabalhofinal.exception.ProblemDetailsAccessDeniedHandler;
+import com.backend.trabalhofinal.exception.ProblemDetailsAuthenticationEntryPoint;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -52,6 +52,7 @@ public class SecurityConfig {
             )
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/v1/auth/**", "/public/**", "/h2-console/**").permitAll()
+                .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/tools/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/services/available").permitAll()
                 .anyRequest().authenticated()

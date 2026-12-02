@@ -1,14 +1,12 @@
 package com.backend.trabalhofinal.service;
 
-import com.backend.trabalhofinal.dto.contractor.ContractorSummaryDTO;
 import com.backend.trabalhofinal.dto.service.ServiceCreateDTO;
 import com.backend.trabalhofinal.dto.service.ServiceResponseDTO;
 import com.backend.trabalhofinal.dto.service.ServiceSummaryDTO;
-import com.backend.trabalhofinal.dto.tool.ToolDTO;
-import com.backend.trabalhofinal.dto.worker.WorkerSummaryDTO;
 import com.backend.trabalhofinal.exception.BusinessException;
 import com.backend.trabalhofinal.exception.DataConflictException;
 import com.backend.trabalhofinal.exception.ResourceNotFoundException;
+import com.backend.trabalhofinal.mapper.ServiceMapper;
 import com.backend.trabalhofinal.model.Contractor;
 import com.backend.trabalhofinal.model.Service;
 import com.backend.trabalhofinal.model.Tool;
@@ -39,6 +37,7 @@ public class ServiceOrderService {
     private final ContractorService contractorService;
     private final WorkerService workerService;
     private final ToolService toolService;
+    private final ServiceMapper serviceMapper;
 
     @Transactional
     public ServiceResponseDTO createService(ServiceCreateDTO dto, Long contractorId) {
@@ -49,21 +48,10 @@ public class ServiceOrderService {
         Contractor contractor = contractorService.findEntityById(contractorId);
         Set<Tool> tools = toolService.findEntitiesByIds(dto.toolIds());
 
-        Service service = Service.builder()
-            .title(dto.title())
-            .description(dto.description())
-            .cropType(dto.cropType())
-            .serviceType(dto.serviceType())
-            .amount(dto.amount())
-            .startDate(dto.startDate())
-            .endDate(dto.endDate())
-            .status(ServiceStatus.PENDING)
-            .contractor(contractor)
-            .tools(tools)
-            .build();
+        Service service = serviceMapper.toEntity(dto, contractor, tools);
 
         Service saved = serviceRepository.save(service);
-        return toResponseDTO(saved);
+        return serviceMapper.toResponseDto(saved);
     }
 
     @Transactional(readOnly = true)
@@ -75,7 +63,7 @@ public class ServiceOrderService {
         Pageable pageable
     ) {
         return serviceRepository.findWithFilters(status, cropType, minAmount, maxAmount, pageable)
-            .map(this::toSummaryDTO);
+            .map(serviceMapper::toSummaryDto);
     }
 
     @Transactional(readOnly = true)
@@ -86,28 +74,28 @@ public class ServiceOrderService {
         Pageable pageable
     ) {
         return serviceRepository.findWithFilters(ServiceStatus.PENDING, cropType, minAmount, maxAmount, pageable)
-            .map(this::toSummaryDTO);
+            .map(serviceMapper::toSummaryDto);
     }
 
     @Transactional(readOnly = true)
     public Page<ServiceSummaryDTO> findByContractor(Long contractorId, Pageable pageable) {
         Contractor contractor = contractorService.findEntityById(contractorId);
         return serviceRepository.findByContractor(contractor, pageable)
-            .map(this::toSummaryDTO);
+            .map(serviceMapper::toSummaryDto);
     }
 
     @Transactional(readOnly = true)
     public Page<ServiceSummaryDTO> findByWorker(Long workerId, Pageable pageable) {
         Worker worker = workerService.findEntityById(workerId);
         return serviceRepository.findByWorker(worker, pageable)
-            .map(this::toSummaryDTO);
+            .map(serviceMapper::toSummaryDto);
     }
 
     @Transactional(readOnly = true)
     public ServiceResponseDTO findDetailById(Long id) {
         Service service = serviceRepository.findDetailById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Serviço com ID " + id + " não encontrado."));
-        return toResponseDTO(service);
+        return serviceMapper.toResponseDto(service);
     }
 
     /**
@@ -159,7 +147,7 @@ public class ServiceOrderService {
         service.setStatus(ServiceStatus.ACCEPTED);
         service.setWorker(worker);
 
-        return toResponseDTO(service);
+        return serviceMapper.toResponseDto(service);
     }
 
     @Transactional
@@ -177,7 +165,7 @@ public class ServiceOrderService {
 
         service.setStatus(ServiceStatus.IN_PROGRESS);
         Service saved = serviceRepository.save(service);
-        return toResponseDTO(saved);
+        return serviceMapper.toResponseDto(saved);
     }
 
     @Transactional
@@ -195,7 +183,7 @@ public class ServiceOrderService {
 
         service.setStatus(ServiceStatus.COMPLETED);
         Service saved = serviceRepository.save(service);
-        return toResponseDTO(saved);
+        return serviceMapper.toResponseDto(saved);
     }
 
     @Transactional
@@ -216,48 +204,6 @@ public class ServiceOrderService {
 
         service.setStatus(ServiceStatus.CANCELLED);
         Service saved = serviceRepository.save(service);
-        return toResponseDTO(saved);
-    }
-
-    public ServiceResponseDTO toResponseDTO(Service service) {
-        ContractorSummaryDTO contractorDTO = contractorService.toSummaryDTO(service.getContractor());
-        WorkerSummaryDTO workerDTO = service.getWorker() != null ? workerService.toSummaryDTO(service.getWorker()) : null;
-
-        Set<ToolDTO> toolDTOs = service.getTools().stream()
-            .map(toolService::toDTO)
-            .collect(Collectors.toSet());
-
-        return new ServiceResponseDTO(
-            service.getId(),
-            service.getTitle(),
-            service.getDescription(),
-            service.getCropType(),
-            service.getServiceType(),
-            service.getAmount(),
-            service.getStartDate(),
-            service.getEndDate(),
-            service.getStatus(),
-            service.getVersion(),
-            contractorDTO,
-            workerDTO,
-            toolDTOs,
-            service.getCreatedAt(),
-            service.getUpdatedAt()
-        );
-    }
-
-    public ServiceSummaryDTO toSummaryDTO(Service service) {
-        return new ServiceSummaryDTO(
-            service.getId(),
-            service.getTitle(),
-            service.getCropType(),
-            service.getServiceType(),
-            service.getAmount(),
-            service.getStartDate(),
-            service.getEndDate(),
-            service.getStatus(),
-            service.getContractor().getName(),
-            service.getTools().size()
-        );
+        return serviceMapper.toResponseDto(saved);
     }
 }

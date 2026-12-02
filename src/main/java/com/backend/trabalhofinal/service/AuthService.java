@@ -7,12 +7,14 @@ import com.backend.trabalhofinal.dto.contractor.ContractorResponseDTO;
 import com.backend.trabalhofinal.dto.worker.WorkerRegisterDTO;
 import com.backend.trabalhofinal.dto.worker.WorkerResponseDTO;
 import com.backend.trabalhofinal.exception.DataConflictException;
+import com.backend.trabalhofinal.mapper.ContractorMapper;
+import com.backend.trabalhofinal.mapper.WorkerMapper;
 import com.backend.trabalhofinal.model.Contractor;
 import com.backend.trabalhofinal.model.Tool;
 import com.backend.trabalhofinal.model.Worker;
 import com.backend.trabalhofinal.repository.ContractorRepository;
+import com.backend.trabalhofinal.repository.UserRepository;
 import com.backend.trabalhofinal.repository.WorkerRepository;
-import com.backend.trabalhofinal.security.JwtTokenService;
 import com.backend.trabalhofinal.security.UserPrincipal;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -30,10 +32,11 @@ public class AuthService {
 
     private final AuthenticationManager authenticationManager;
     private final JwtTokenService jwtTokenService;
+    private final UserRepository userRepository;
     private final ContractorRepository contractorRepository;
     private final WorkerRepository workerRepository;
-    private final ContractorService contractorService;
-    private final WorkerService workerService;
+    private final ContractorMapper contractorMapper;
+    private final WorkerMapper workerMapper;
     private final ToolService toolService;
     private final PasswordEncoder passwordEncoder;
 
@@ -44,6 +47,7 @@ public class AuthService {
         );
 
         UserPrincipal principal = (UserPrincipal) authentication.getPrincipal();
+        assert principal != null;
         String token = jwtTokenService.generateToken(principal.getId(), principal.getEmail(), principal.getRole());
 
         return new TokenResponseDTO(
@@ -56,53 +60,32 @@ public class AuthService {
 
     @Transactional
     public ContractorResponseDTO registerContractor(ContractorRegisterDTO dto) {
-        if (contractorRepository.existsByEmail(dto.email()) || workerRepository.existsByEmail(dto.email())) {
-            throw new DataConflictException("O e-mail '" + dto.email() + "' já está cadastrado na plataforma.");
-        }
-        if (contractorRepository.existsByTaxId(dto.taxId()) || workerRepository.existsByTaxId(dto.taxId())) {
-            throw new DataConflictException("O CPF/CNPJ '" + dto.taxId() + "' já está cadastrado na plataforma.");
-        }
+        validateUniqueUser(dto.email(), dto.taxId(), "CPF/CNPJ");
 
-        Contractor contractor = Contractor.builder()
-            .name(dto.name())
-            .email(dto.email())
-            .password(passwordEncoder.encode(dto.password()))
-            .taxId(dto.taxId())
-            .phone(dto.phone())
-            .propertyName(dto.propertyName())
-            .location(dto.location())
-            .rating(5.0)
-            .build();
+        Contractor contractor = contractorMapper.toEntity(dto, passwordEncoder.encode(dto.password()));
 
         Contractor saved = contractorRepository.save(contractor);
-        return contractorService.toResponseDTO(saved);
+        return contractorMapper.toResponseDto(saved);
     }
 
     @Transactional
     public WorkerResponseDTO registerWorker(WorkerRegisterDTO dto) {
-        if (workerRepository.existsByEmail(dto.email()) || contractorRepository.existsByEmail(dto.email())) {
-            throw new DataConflictException("O e-mail '" + dto.email() + "' já está cadastrado na plataforma.");
-        }
-        if (workerRepository.existsByTaxId(dto.taxId()) || contractorRepository.existsByTaxId(dto.taxId())) {
-            throw new DataConflictException("O CPF '" + dto.taxId() + "' já está cadastrado na plataforma.");
-        }
+        validateUniqueUser(dto.email(), dto.taxId(), "CPF");
 
         Set<Tool> tools = toolService.findEntitiesByIds(dto.toolIds());
 
-        Worker worker = Worker.builder()
-            .name(dto.name())
-            .email(dto.email())
-            .password(passwordEncoder.encode(dto.password()))
-            .taxId(dto.taxId())
-            .phone(dto.phone())
-            .specialties(dto.specialties())
-            .dailyRate(dto.dailyRate())
-            .available(true)
-            .rating(5.0)
-            .tools(tools)
-            .build();
+        Worker worker = workerMapper.toEntity(dto, passwordEncoder.encode(dto.password()), tools);
 
         Worker saved = workerRepository.save(worker);
-        return workerService.toResponseDTO(saved);
+        return workerMapper.toResponseDto(saved);
+    }
+
+    private void validateUniqueUser(String email, String taxId, String taxIdLabel) {
+        if (userRepository.existsByEmail(email)) {
+            throw new DataConflictException("O e-mail '" + email + "' já está cadastrado na plataforma.");
+        }
+        if (userRepository.existsByTaxId(taxId)) {
+            throw new DataConflictException("O " + taxIdLabel + " '" + taxId + "' já está cadastrado na plataforma.");
+        }
     }
 }

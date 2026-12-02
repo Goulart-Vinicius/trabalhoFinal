@@ -3,6 +3,7 @@ package com.backend.trabalhofinal.service;
 import com.backend.trabalhofinal.dto.tool.ToolCreateDTO;
 import com.backend.trabalhofinal.dto.tool.ToolDTO;
 import com.backend.trabalhofinal.exception.ResourceNotFoundException;
+import com.backend.trabalhofinal.mapper.ToolMapper;
 import com.backend.trabalhofinal.model.Tool;
 import com.backend.trabalhofinal.model.enums.ToolCategory;
 import com.backend.trabalhofinal.repository.ToolRepository;
@@ -19,18 +20,19 @@ import java.util.Set;
 public class ToolService {
 
     private final ToolRepository toolRepository;
+    private final ToolMapper toolMapper;
 
     @Transactional(readOnly = true)
     public List<ToolDTO> findAll() {
         return toolRepository.findAll().stream()
-            .map(this::toDTO)
+            .map(toolMapper::toDto)
             .toList();
     }
 
     @Transactional(readOnly = true)
     public List<ToolDTO> findByCategory(ToolCategory category) {
         return toolRepository.findByCategory(category).stream()
-            .map(this::toDTO)
+            .map(toolMapper::toDto)
             .toList();
     }
 
@@ -54,24 +56,9 @@ public class ToolService {
 
     @Transactional
     public ToolDTO createTool(ToolCreateDTO dto) {
-        Tool tool = Tool.builder()
-            .name(dto.name())
-            .description(dto.description())
-            .category(dto.category())
-            .defaultOrigin(dto.defaultOrigin())
-            .build();
+        Tool tool = toolMapper.toEntity(dto);
 
         Tool saved = toolRepository.save(tool);
-        return toDTO(saved);
-    }
-
-    public ToolDTO toDTO(Tool tool) {
-        return new ToolDTO(
-            tool.getId(),
-            tool.getName(),
-            tool.getDescription(),
-            tool.getCategory(),
-            tool.getDefaultOrigin()
-        );
+        return toolMapper.toDto(saved);
     }
 }

@@ -1,8 +1,8 @@
 package com.backend.trabalhofinal.service;
 
 import com.backend.trabalhofinal.dto.contractor.ContractorResponseDTO;
-import com.backend.trabalhofinal.dto.contractor.ContractorSummaryDTO;
 import com.backend.trabalhofinal.exception.ResourceNotFoundException;
+import com.backend.trabalhofinal.mapper.ContractorMapper;
 import com.backend.trabalhofinal.model.Contractor;
 import com.backend.trabalhofinal.repository.ContractorRepository;
 import lombok.RequiredArgsConstructor;
@@ -16,11 +16,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class ContractorService {
 
     private final ContractorRepository contractorRepository;
+    private final ContractorMapper contractorMapper;
 
     @Transactional(readOnly = true)
     public ContractorResponseDTO findById(Long id) {
         Contractor contractor = findEntityById(id);
-        return toResponseDTO(contractor);
+        return contractorMapper.toResponseDto(contractor);
     }
 
     @Transactional(readOnly = true)
@@ -42,27 +43,5 @@ public class ContractorService {
             throw new ResourceNotFoundException("Nenhum usuário autenticado encontrado no contexto de segurança.");
         }
         return findEntityByEmail(auth.getName());
-    }
-
-    public ContractorResponseDTO toResponseDTO(Contractor contractor) {
-        return new ContractorResponseDTO(
-            contractor.getId(),
-            contractor.getName(),
-            contractor.getEmail(),
-            contractor.getPhone(),
-            contractor.getPropertyName(),
-            contractor.getLocation(),
-            contractor.getRating(),
-            contractor.getCreatedAt()
-        );
-    }
-
-    public ContractorSummaryDTO toSummaryDTO(Contractor contractor) {
-        return new ContractorSummaryDTO(
-            contractor.getId(),
-            contractor.getName(),
-            contractor.getLocation(),
-            contractor.getRating()
-        );
     }
 }
