@@ -21,6 +21,7 @@
 7. [Paginação, Filtros e Ordenação](#7-paginação-filtros-e-ordenação)
 8. [Carta-Desafio: Matching e Aceite Concorrente de Serviços](#8-carta-desafio-matching-e-aceite-concorrente-de-serviços)
 9. [Instruções para Executar o Projeto Localmente](#9-instruções-para-executar-o-projeto-localmente)
+10. [Carta-Desafio: Cache de Vagas Disponíveis](#10-carta-desafio-cache-de-vagas-disponíveis)
 
 ---
 
@@ -597,7 +598,7 @@ curl -X GET "http://localhost:8080/api/v1/services?status=PENDING&cropType=Coffe
 
 ---
 
-## 8. Carta-Desafio: Matching e Aceite Concorrente de Serviços
+## 8. Regra de Negócio: Matching e Aceite Concorrente de Serviços
 
 ### 8.1 História de Usuário (User Story)
 
@@ -792,3 +793,57 @@ trabalhoFinal/
         └── resources/
             └── application.properties # Configuração para testes (H2 isolado em memória)
 ```
+
+---
+
+## 10. Carta-Desafio: Cache de Vagas Disponíveis
+
+A carta de cache complementa a concorrência descrita na seção 8. O endpoint
+`GET /api/v1/services/available` utiliza **Spring Cache + Caffeine** (cache local
+em memória). Não foi criado outro endpoint.
+
+### Requisitos e implementação
+
+1. **Cache de leitura:** `ServiceOrderService.findAvailable` usa `@Cacheable(sync = true)`.
+   A chave padrão (`SimpleKey`) considera **todos os argumentos**: cultura,
+   valor mínimo, valor máximo e `Pageable` (página, tamanho e ordenação).
+   A segunda chamada com argumentos iguais reutiliza o resultado.
+2. **Invalidação:** criar, aceitar e cancelar um serviço agenda a limpeza das
+   entradas de `availableServices` **somente após o commit**. A invalidação
+   limpa todas as chaves desse cache, pois diferentes filtros/páginas podem ser afetados.
+   O aceite atômico existente permanece inalterado.
+3. **TTL configurável:** a propriedade
+   `app.cache.available-services.ttl=${APP_CACHE_AVAILABLE_SERVICES_TTL:PT60S}`
+   define a duração (padrão 60 segundos). O cache mantém no máximo 1000 entradas.
+4. **Evidência:** o método de listagem registra `CACHE MISS` sempre que recalcula.
+   Uma chamada idêntica durante o TTL não imprime um segundo `CACHE MISS`.
+   A invalidação registra `CACHE INVALIDATE`. Os testes verificam *miss*, *hit*,
+   diferenças entre chaves, criação, aceite, cancelamento e expiração do TTL.
+
+### Demonstração (ambiente local)
+
+Inicie a API com o perfil `dev`, que usa H2, e execute no PowerShell:
+
+```powershell
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"
+```
+
+Em outro terminal, repita duas vezes a mesma consulta:
+
+```powershell
+curl.exe "http://localhost:8080/api/v1/services/available?cropType=Coffee&page=0&size=10"
+curl.exe "http://localhost:8080/api/v1/services/available?cropType=Coffee&page=0&size=10"
+```
+
+**Resultado esperado:** `CACHE MISS` somente na primeira chamada. Depois,
+ao criar ou aceitar uma vaga com autenticação válida, o log registra
+`CACHE INVALIDATE`; repetir o GET gera novo `CACHE MISS` e lista atualizada.
+
+Para executar a suíte de testes automatizados:
+
+```powershell
+.\mvnw.cmd clean test
+```
+
+Os logs e resultados acima descrevem o procedimento de validação; registre
+o terminal em execução como evidência para a apresentação.

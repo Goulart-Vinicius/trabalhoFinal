@@ -1,5 +1,6 @@
 package com.backend.trabalhofinal.service;
 
+import com.backend.trabalhofinal.config.AvailableServicesCacheConfig;
 import com.backend.trabalhofinal.dto.service.ServiceCreateDTO;
 import com.backend.trabalhofinal.dto.service.ServiceResponseDTO;
 import com.backend.trabalhofinal.dto.service.ServiceSummaryDTO;
@@ -15,6 +16,8 @@ import com.backend.trabalhofinal.model.enums.ServiceStatus;
 import com.backend.trabalhofinal.model.enums.ToolOrigin;
 import com.backend.trabalhofinal.repository.ServiceRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
@@ -31,6 +34,7 @@ import java.util.stream.Collectors;
  */
 @org.springframework.stereotype.Service
 @RequiredArgsConstructor
+@Slf4j
 public class ServiceOrderService {
 
     private final ServiceRepository serviceRepository;
@@ -38,6 +42,7 @@ public class ServiceOrderService {
     private final WorkerService workerService;
     private final ToolService toolService;
     private final ServiceMapper serviceMapper;
+    private final AvailableServicesCacheInvalidator availableServicesCacheInvalidator;
 
     @Transactional
     public ServiceResponseDTO createService(ServiceCreateDTO dto, Long contractorId) {
@@ -51,7 +56,9 @@ public class ServiceOrderService {
         Service service = serviceMapper.toEntity(dto, contractor, tools);
 
         Service saved = serviceRepository.save(service);
-        return serviceMapper.toResponseDto(saved);
+        ServiceResponseDTO response = serviceMapper.toResponseDto(saved);
+        availableServicesCacheInvalidator.invalidateAfterCommit();
+        return response;
     }
 
     @Transactional(readOnly = true)
@@ -66,6 +73,8 @@ public class ServiceOrderService {
             .map(serviceMapper::toSummaryDto);
     }
 
+    // SimpleKey inclui os tres filtros e o Pageable (numero, tamanho e ordenacao).
+    @Cacheable(cacheNames = AvailableServicesCacheConfig.CACHE_NAME, sync = true)
     @Transactional(readOnly = true)
     public Page<ServiceSummaryDTO> findAvailable(
         String cropType,
@@ -73,6 +82,9 @@ public class ServiceOrderService {
         BigDecimal maxAmount,
         Pageable pageable
     ) {
+        // O corpo so executa em cache miss. Chamadas identicas sao atendidas pelo Caffeine.
+        log.info("CACHE MISS availableServices: cropType={}, minAmount={}, maxAmount={}, pageable={}",
+            cropType, minAmount, maxAmount, pageable);
         return serviceRepository.findWithFilters(ServiceStatus.PENDING, cropType, minAmount, maxAmount, pageable)
             .map(serviceMapper::toSummaryDto);
     }
@@ -147,7 +159,9 @@ public class ServiceOrderService {
         service.setStatus(ServiceStatus.ACCEPTED);
         service.setWorker(worker);
 
-        return serviceMapper.toResponseDto(service);
+        ServiceResponseDTO response = serviceMapper.toResponseDto(service);
+        availableServicesCacheInvalidator.invalidateAfterCommit();
+        return response;
     }
 
     @Transactional
@@ -204,6 +218,8 @@ public class ServiceOrderService {
 
         service.setStatus(ServiceStatus.CANCELLED);
         Service saved = serviceRepository.save(service);
-        return serviceMapper.toResponseDto(saved);
+        ServiceResponseDTO response = serviceMapper.toResponseDto(saved);
+        availableServicesCacheInvalidator.invalidateAfterCommit();
+        return response;
     }
 }
