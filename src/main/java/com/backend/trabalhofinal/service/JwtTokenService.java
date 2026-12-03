@@ -30,7 +30,7 @@ public class JwtTokenService {
 
     public JwtTokenService(
         @Value("${api.security.jwt.secret}") String secret,
-        @Value("${app.security.jwt.issuer") String issuer,
+        @Value("${api.security.jwt.issuer}") String issuer,
         @Value("${api.security.jwt.ttl}") Duration ttl
 
     ) {
