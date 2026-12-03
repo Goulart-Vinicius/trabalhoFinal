@@ -19,7 +19,7 @@
 5. [Descrição dos DTOs de Entrada e Saída](#5-descrição-dos-dtos-de-entrada-e-saída)
 6. [Validação de Dados e Tratamento de Erros HTTP](#6-validação-de-dados-e-tratamento-de-erros-http)
 7. [Paginação, Filtros e Ordenação](#7-paginação-filtros-e-ordenação)
-8. [Carta-Desafio: Matching e Aceite Concorrente de Serviços](#8-carta-desafio-matching-e-aceite-concorrente-de-serviços)
+8. [Regra de Negócio: Matching e Aceite Concorrente de Serviços](#8-regra-de-negócio-matching-e-aceite-concorrente-de-serviços)
 9. [Instruções para Executar o Projeto Localmente](#9-instruções-para-executar-o-projeto-localmente)
 10. [Carta-Desafio: Cache de Vagas Disponíveis](#10-carta-desafio-cache-de-vagas-disponíveis)
 
